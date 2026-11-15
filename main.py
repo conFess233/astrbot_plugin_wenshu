@@ -20,6 +20,7 @@ from .services.records import Records
 from .services.settings import (
     WenshuError,
     candidates,
+    requires_detection,
     resolve,
     revision,
     text,
@@ -153,7 +154,8 @@ class Wenshu(Star):
             async with asyncio.timeout(cfg["task_timeout"]):
                 history = (
                     await self.host.history(event, cfg)
-                    if matches[0]["mode"] != "direct"
+                    if matches[0]["mode"] == "generate"
+                    or requires_detection(matches[0])
                     else []
                 )
                 decision = await self.engine.decide(
@@ -162,14 +164,10 @@ class Wenshu(Star):
                 if decision["status"] == "no_match":
                     status = "no_match"
                     return
-                if decision["status"] == "needs_topic":
-                    body = "请补充这次文案的主题或对象，并带上触发词重新发送。"
-                    status = "needs_topic"
-                else:
-                    body = await self.engine.respond(
-                        event, cfg, decision, message, history, run
-                    )
-                    status = "degraded" if run.degraded else "success"
+                body = await self.engine.respond(
+                    event, cfg, decision, message, history, run
+                )
+                status = "degraded" if run.degraded else "success"
                 # 检测和生成期间保持事件可继续；仅在确定要发送时停止。
                 event.stop_event()
                 send_attempted = True
@@ -282,11 +280,18 @@ class Wenshu(Star):
         }
         if mode == "rules" or not matches:
             return json_response(result)
-        needs_detection = matches[0]["mode"] != "direct"
-        if needs_detection and payload.get("confirm_cost") is not True:
+        needs_detection = requires_detection(matches[0])
+        may_generate = (
+            any(p["mode"] == "generate" for p in matches)
+            if needs_detection
+            else matches[0]["mode"] == "generate"
+        )
+        if (needs_detection or (mode == "full" and may_generate)) and payload.get(
+            "confirm_cost"
+        ) is not True:
             raise WenshuError("付费测试前必须确认模型调用费用")
         await self.host.validate_references(cfg)
-        history = payload.get("history", [])
+        history = payload.get("history", []) if cfg["include_history"] else []
         if not isinstance(history, list) or len(history) > cfg["history_messages"]:
             raise WenshuError("手工历史数量超限")
         total = 0
@@ -299,7 +304,6 @@ class Wenshu(Star):
             raise WenshuError("手工历史总长度超限")
         sender = text(payload.get("sender", "test-user"), "模拟用户", 200)
         umo = text(payload.get("umo", ""), "会话标识", 300)
-        may_generate = needs_detection and any(p["mode"] == "generate" for p in matches)
         if mode == "full" and may_generate and not umo:
             raise WenshuError(
                 "完整试运行需要实际会话标识，以解析其配置和人格；可用 /sid 查看"

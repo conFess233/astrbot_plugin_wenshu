@@ -9,7 +9,7 @@ from types import SimpleNamespace
 from astrbot.api import logger, sp
 from astrbot.core.tools import web_search_tools as web
 
-from .settings import WenshuError
+from .settings import WenshuError, requires_detection
 
 SEARCH_CLASSES = {
     "tavily": ("TavilyWebSearchTool", "TavilyExtractWebPageTool"),
@@ -19,6 +19,7 @@ SEARCH_CLASSES = {
     "firecrawl": ("FirecrawlWebSearchTool", "FirecrawlExtractWebPageTool"),
     "exa": ("ExaWebSearchTool", "ExaGetContentsTool"),
     "anysearch": ("AnySearchWebSearchTool",),
+    "deepseek": ("DeepSeekWebSearchTool", "DeepSeekFetchWebPageTool"),
 }
 
 
@@ -67,7 +68,9 @@ class Host:
         from .settings import resolve
 
         active = [p for p in cfg["presets"] if cfg["enabled"] and p["enabled"]]
-        relevant = [p for p in active if p["mode"] != "direct"]
+        relevant = [
+            p for p in active if p["mode"] == "generate" or requires_detection(p)
+        ]
         if not relevant:
             return
         resources = await self.resources()
@@ -76,7 +79,7 @@ class Host:
         kbs = {item["id"] for item in resources["knowledge_bases"]}
         for preset in relevant:
             effective = resolve(cfg, preset)
-            fields = ["detect_provider"]
+            fields = ["detect_provider"] if requires_detection(preset) else []
             if preset["mode"] == "generate":
                 fields.append("generate_provider")
             for field in fields:
@@ -98,10 +101,43 @@ class Host:
             getattr(source, "config_path", "会话有效配置")
         ).stem
         settings = profile.get("provider_settings", {})
-        for provider in ("tavily", "bocha", "brave", "firecrawl", "exa", "anysearch"):
+        for provider in (
+            "tavily",
+            "bocha",
+            "brave",
+            "firecrawl",
+            "exa",
+            "anysearch",
+            "deepseek",
+        ):
             key = f"websearch_{provider}_key"
             if isinstance(settings.get(key), str):
                 settings[key] = [settings[key]] if settings[key] else []
+        return profile
+
+    def search_profile(self, profile, cfg, options):
+        """仅覆盖独立任务的快照，不改写宿主配置。"""
+        if options.get("search_source", "host") != "independent":
+            return profile
+        profile = copy.deepcopy(profile)
+        settings = profile.setdefault("provider_settings", {})
+        provider = cfg["search_provider"]
+        key = cfg["search_api_key"].strip()
+        settings["web_search"] = bool(key)
+        settings["websearch_provider"] = provider
+        for name in SEARCH_CLASSES:
+            setting = (
+                "websearch_baidu_app_builder_key"
+                if name == "baidu_ai_search"
+                else f"websearch_{name}_key"
+            )
+            selected_key = key if name == provider else ""
+            settings[setting] = (
+                selected_key
+                if name == "baidu_ai_search"
+                else ([selected_key] if selected_key else [])
+            )
+        profile["_wenshu_profile_name"] = "文枢独立搜索"
         return profile
 
     async def conversation(self, umo):
@@ -111,7 +147,7 @@ class Host:
 
     async def history(self, event, cfg):
         limit, budget = cfg["history_messages"], cfg["history_chars"]
-        if not limit or not budget:
+        if not cfg.get("include_history", True) or not limit or not budget:
             return []
         rows = []
         try:
@@ -214,12 +250,25 @@ class Host:
             provider = profile["provider_settings"].get("websearch_provider", "tavily")
             for class_name in SEARCH_CLASSES.get(provider, ()):
                 cls = getattr(web, class_name, None)
+                fallback = cls is None and provider == "deepseek"
+                if fallback:
+                    from .search import DeepSeekFetchWebPageTool, DeepSeekWebSearchTool
+
+                    cls = {
+                        "DeepSeekWebSearchTool": DeepSeekWebSearchTool,
+                        "DeepSeekFetchWebPageTool": DeepSeekFetchWebPageTool,
+                    }[class_name]
                 if cls:
-                    tool = self.context.get_llm_tool_manager().get_builtin_tool(cls)
+                    independent = options.get("search_source", "host") == "independent"
+                    tool = (
+                        cls()
+                        if independent or fallback
+                        else self.context.get_llm_tool_manager().get_builtin_tool(cls)
+                    )
                     if (
                         tool
-                        and getattr(tool, "active", True)
-                        and (allowed is None or tool.name in allowed)
+                        and (independent or getattr(tool, "active", True))
+                        and (independent or allowed is None or tool.name in allowed)
                     ):
                         tools[tool.name] = tool
         selected_ids = options["kb_ids"]
@@ -252,6 +301,24 @@ class Host:
         wrapper = SimpleNamespace(
             context=SimpleNamespace(context=readonly, event=event)
         )
+        if options["search_mode"] != "off" and not any(
+            name.startswith("web_search_") for name in tools
+        ):
+            settings = profile.get("provider_settings", {})
+            if not settings.get("web_search", False):
+                wrapper.search_diagnostic = (
+                    "独立搜索未填写 API Key"
+                    if options.get("search_source") == "independent"
+                    else "当前会话的宿主搜索开关未启用"
+                )
+            elif settings.get("websearch_provider", "tavily") not in SEARCH_CLASSES:
+                wrapper.search_diagnostic = "文枢尚未适配当前宿主搜索服务商"
+            elif allowed is not None:
+                wrapper.search_diagnostic = (
+                    "当前人格或写作人格未授权所选搜索工具，或宿主工具未启用"
+                )
+            else:
+                wrapper.search_diagnostic = "当前宿主未提供或未启用所选搜索工具"
         return tools, wrapper, kb_names
 
     async def call_tool(self, name, tool, arguments, wrapper, kb_names, profile):

@@ -13,12 +13,16 @@ DEFAULTS = {
     "detect_provider": "",
     "generate_provider": "",
     "search_mode": "required",
+    "search_source": "host",
+    "search_provider": "tavily",
+    "search_api_key": "",
     "failure_policy": "stop",
     "persona_mode": "current",
     "persona_id": "",
     "kb_ids": [],
     "group_scope": "wake",
     "max_concurrency": 2,
+    "include_history": True,
     "history_messages": 12,
     "history_chars": 8000,
     "max_tool_calls": 8,
@@ -28,6 +32,17 @@ DEFAULTS = {
 }
 ENUMS = {
     "search_mode": ("required", "auto", "off"),
+    "search_source": ("host", "independent"),
+    "search_provider": (
+        "tavily",
+        "bocha",
+        "brave",
+        "firecrawl",
+        "baidu_ai_search",
+        "exa",
+        "anysearch",
+        "deepseek",
+    ),
     "failure_policy": ("stop", "grounded", "passthrough"),
     "persona_mode": ("current", "specified", "none"),
     "group_scope": ("wake", "all"),
@@ -36,6 +51,7 @@ OVERRIDES = (
     "detect_provider",
     "generate_provider",
     "search_mode",
+    "search_source",
     "failure_policy",
     "persona_mode",
     "persona_id",
@@ -85,6 +101,16 @@ def resolve(cfg, preset):
     }
 
 
+def requires_detection(preset):
+    return preset["mode"] != "direct" and preset.get("detect_intent", True)
+
+
+def model_history(cfg, history):
+    if not cfg.get("include_history", True) or not cfg["history_messages"]:
+        return []
+    return history[-cfg["history_messages"] :]
+
+
 def validate(raw):
     """校验独立快照，完整保留提示词和范文。"""
     if not isinstance(raw, dict) or set(raw) - set(DEFAULTS):
@@ -92,6 +118,8 @@ def validate(raw):
     cfg = copy.deepcopy(DEFAULTS | raw)
     if type(cfg["enabled"]) is not bool:
         raise WenshuError("enabled 必须是布尔值")
+    if type(cfg["include_history"]) is not bool:
+        raise WenshuError("携带历史消息开关必须是布尔值")
     for key, (low, high) in LIMITS.items():
         if type(cfg[key]) is not int or not low <= cfg[key] <= high:
             raise WenshuError(f"{key} 必须是 {low}～{high} 的整数")
@@ -100,6 +128,7 @@ def validate(raw):
             raise WenshuError(f"{key} 选项无效")
     for key in ("detect_provider", "generate_provider", "persona_id"):
         text(cfg[key], key, 200)
+    text(cfg["search_api_key"], "搜索 API Key", 4000)
     strings(cfg["kb_ids"], "知识库")
     if not isinstance(cfg["presets"], list) or len(cfg["presets"]) > 100:
         raise WenshuError("最多配置 100 个预设")
@@ -110,12 +139,14 @@ def validate(raw):
         "name",
         "description",
         "enabled",
+        "detect_intent",
         "priority",
         "mode",
         "reply",
         "keywords",
         "patterns",
         "intent",
+        "retrieval_hint",
         "prompt",
         "example",
         "opening",
@@ -128,12 +159,14 @@ def validate(raw):
         for key, default in {
             "description": "",
             "enabled": True,
+            "detect_intent": True,
             "priority": 0,
             "mode": "generate",
             "reply": "",
             "keywords": [],
             "patterns": [],
             "intent": "",
+            "retrieval_hint": "",
             "prompt": "",
             "example": "",
             "opening": "",
@@ -146,6 +179,7 @@ def validate(raw):
             "name",
             "description",
             "intent",
+            "retrieval_hint",
             "prompt",
             "example",
             "reply",
@@ -162,6 +196,8 @@ def validate(raw):
             raise WenshuError("预设名称不能为空")
         if type(preset["enabled"]) is not bool or type(preset["priority"]) is not int:
             raise WenshuError("预设启停或优先级类型错误")
+        if type(preset["detect_intent"]) is not bool:
+            raise WenshuError("意图判定开关必须是布尔值")
         if type(preset["paragraphs"]) is not int or not 0 <= preset["paragraphs"] <= 30:
             raise WenshuError("段落数必须是 0～30，0 表示不检查")
         strings(preset["keywords"], "关键词", 30)
@@ -191,7 +227,7 @@ def validate(raw):
         if len(preset["reply"]) > 30000:
             raise WenshuError("固定文案不能超过 30000 字符")
         if preset["enabled"]:
-            if preset["mode"] != "direct" and not preset["intent"].strip():
+            if requires_detection(preset) and not preset["intent"].strip():
                 raise WenshuError("需要判定意图的预设必须填写意图说明")
             if preset["mode"] == "generate" and not preset["prompt"].strip():
                 raise WenshuError("检索生成模式必须填写生成要求")

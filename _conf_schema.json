@@ -6,11 +6,13 @@
   },
   "detect_provider": {
     "type": "string",
+    "_special": "select_provider",
     "description": "意图检测 provider ID",
     "default": ""
   },
   "generate_provider": {
     "type": "string",
+    "_special": "select_provider",
     "description": "文案生成 provider ID",
     "default": ""
   },
@@ -23,7 +25,26 @@
       "auto",
       "off"
     ],
-    "hint": "必须搜索／模型按需／关闭，服务商与凭证复用消息所属会话的有效配置"
+    "hint": "必须搜索：程序先检索再生成；模型按需：模型自主调用；关闭：不提供搜索工具。服务商可继承宿主或独立配置"
+  },
+  "search_source": {
+    "type": "string",
+    "description": "联网搜索配置来源",
+    "default": "host",
+    "options": ["host", "independent"],
+    "hint": "host 继承当前会话；independent 使用文枢独立服务商和 API Key，不受人格搜索工具列表限制"
+  },
+  "search_provider": {
+    "type": "string",
+    "description": "文枢独立搜索服务商",
+    "default": "tavily",
+    "options": ["tavily", "bocha", "brave", "firecrawl", "baidu_ai_search", "exa", "anysearch", "deepseek"]
+  },
+  "search_api_key": {
+    "type": "string",
+    "description": "文枢独立搜索 API Key",
+    "default": "",
+    "hint": "仅独立搜索使用，凭证存入宿主管理的插件配置；关闭搜索不调用搜索服务"
   },
   "failure_policy": {
     "type": "string",
@@ -48,6 +69,7 @@
   },
   "persona_id": {
     "type": "string",
+    "_special": "select_persona",
     "description": "指定人格 ID",
     "default": ""
   },
@@ -73,11 +95,17 @@
     "default": 2,
     "hint": "允许 1～16；运行记录设为 0 不保留摘要"
   },
+  "include_history": {
+    "type": "bool",
+    "description": "模型携带历史消息",
+    "default": true,
+    "hint": "关闭后不读取聊天历史，检测与生成模型均不接收近期历史；调试台手工历史也会被忽略"
+  },
   "history_messages": {
     "type": "int",
-    "description": "只读历史最大条数",
+    "description": "携带历史消息条数",
     "default": 12,
-    "hint": "允许 0～50；运行记录设为 0 不保留摘要"
+    "hint": "携带最近 0～50 条可用消息；0 表示不携带，还受历史字符上限约束"
   },
   "history_chars": {
     "type": "int",
@@ -150,6 +178,18 @@
             "type": "text",
             "description": "意图判定说明",
             "default": ""
+          },
+          "retrieval_hint": {
+            "type": "text",
+            "description": "检索范围与消歧约束",
+            "default": "",
+            "hint": "明确项目、作品、别名及排除对象。例如：滔博指英雄联盟 LPL 的 TES，排除运动零售公司及王者荣耀 TES.A；优先有明确结果的赛事"
+          },
+          "detect_intent": {
+            "type": "bool",
+            "description": "意图判定",
+            "default": true,
+            "hint": "关闭后命中规则即跳过检测模型，直接检索生成或发送固定文案；direct 模式始终不判定"
           },
           "prompt": {
             "type": "text",
