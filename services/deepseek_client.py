@@ -5,7 +5,7 @@ import json
 import aiohttp
 from astrbot.api import FunctionTool
 
-from .settings import WenshuError
+from ..models.errors import WenshuError
 
 
 async def request(settings, operation, payload):

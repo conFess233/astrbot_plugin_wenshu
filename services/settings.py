@@ -8,6 +8,10 @@ from functools import lru_cache
 
 import regex
 
+from ..models.errors import WenshuError
+
+__all__ = ["WenshuError"]
+
 DEFAULTS = {
     "enabled": True,
     "detect_provider": "",
@@ -28,6 +32,7 @@ DEFAULTS = {
     "max_tool_calls": 8,
     "task_timeout": 180,
     "record_limit": 200,
+    "ack_text": "",
     "presets": [],
 }
 ENUMS = {
@@ -66,10 +71,6 @@ LIMITS = {
     "task_timeout": (15, 600),
     "record_limit": (0, 1000),
 }
-
-
-class WenshuError(Exception):
-    """可以安全展示的错误，不携带外部原始异常。"""
 
 
 def text(value, label, maximum=60000):
@@ -129,6 +130,7 @@ def validate(raw):
     for key in ("detect_provider", "generate_provider", "persona_id"):
         text(cfg[key], key, 200)
     text(cfg["search_api_key"], "搜索 API Key", 4000)
+    text(cfg["ack_text"], "受理回执", 200)
     strings(cfg["kb_ids"], "知识库")
     if not isinstance(cfg["presets"], list) or len(cfg["presets"]) > 100:
         raise WenshuError("最多配置 100 个预设")

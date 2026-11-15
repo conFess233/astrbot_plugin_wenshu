@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>文枢</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <div id="topline" class="topline" aria-hidden="true"></div>
+  <main class="shell" aria-busy="true">
+    <header class="titlebar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">文</div>
+        <div>
+          <h1>文枢</h1>
+          <p><span id="conn-dot" class="dot wait" aria-hidden="true"></span><span id="conn-text">正在连接 AstrBot…</span></p>
+        </div>
+      </div>
+      <nav id="island" class="island" aria-label="管理模块">
+        <span class="pill" aria-hidden="true"></span>
+        <button type="button" data-view="presets" class="on" aria-current="page" data-i="quote">预设<span class="badge" hidden></span></button>
+        <button type="button" data-view="global" data-i="settings">全局<span class="badge" hidden></span></button>
+        <button type="button" data-view="test" data-i="bolt">调试</button>
+        <button type="button" data-view="records" data-i="history">记录</button>
+      </nav>
+      <div class="title-actions">
+        <button id="reload" type="button" class="icon-btn" aria-label="重新读取已保存配置" title="重新读取已保存配置" data-i="refresh"></button>
+      </div>
+    </header>
+
+    <section id="view-presets" class="view on" aria-labelledby="h-presets">
+      <div class="section-head">
+        <h2 id="h-presets">文案预设</h2>
+        <div class="head-actions">
+          <button id="examples" type="button" class="btn btn-ghost" data-i="download">载入示例</button>
+          <button id="add" type="button" class="btn btn-primary" data-i="plus">新建预设</button>
+        </div>
+      </div>
+      <div class="ruler" aria-hidden="true"></div>
+      <div class="layout" data-layout="presets">
+        <div class="card">
+          <div class="table-tools">
+            <label class="search"><span class="sr-only">查找预设</span><input id="filter" class="input" type="search" placeholder="按名称、ID 或说明查找"></label>
+            <span id="preset-count" class="muted"></span>
+          </div>
+          <div id="preset-list" class="rows" role="list"></div>
+        </div>
+        <aside class="side card side-card" id="preset-side" aria-label="预设详情"></aside>
+      </div>
+    </section>
+
+    <section id="view-global" class="view" aria-labelledby="h-global">
+      <div class="section-head">
+        <h2 id="h-global">全局设置</h2>
+        <div class="head-actions">
+          <button id="refresh-resources" type="button" class="btn btn-ghost" data-i="refresh">刷新模型与人格</button>
+        </div>
+      </div>
+      <div class="ruler" aria-hidden="true"></div>
+      <nav id="anchors" class="anchors" aria-label="设置分组"></nav>
+      <div class="layout" data-layout="global">
+        <div id="global-form" class="card card-pad"></div>
+        <aside class="side card side-card" id="diff-side" aria-label="未保存的改动"></aside>
+      </div>
+    </section>
+
+    <section id="view-test" class="view" aria-labelledby="h-test">
+      <div class="section-head">
+        <h2 id="h-test">调试台</h2>
+        <span class="chip plain">使用草稿，不保存配置、不发送聊天</span>
+      </div>
+      <div class="ruler" aria-hidden="true"></div>
+      <div class="layout" data-layout="test">
+        <form id="test-form" class="card card-pad" novalidate>
+          <label class="field">用户消息<textarea id="test-message" rows="4" placeholder="我已经一天没听过滔搏的故事了"></textarea></label>
+          <div class="grid-2">
+            <label class="field">模拟用户 ID<input id="test-sender" value="test-user" autocomplete="off"></label>
+            <label class="field">实际会话标识<input id="test-umo" placeholder="完整试运行检索生成时必填，可发送 /sid 查看" autocomplete="off"></label>
+          </div>
+          <p id="test-profile" class="help"></p>
+          <div class="switch-row">
+            <div class="switch-field"><span>群聊</span><button id="test-group" type="button" class="switch on" role="switch" aria-checked="true" aria-label="按群聊消息测试"></button></div>
+            <div class="switch-field"><span>符合唤醒条件</span><button id="test-awake" type="button" class="switch on" role="switch" aria-checked="true" aria-label="按已唤醒测试"></button></div>
+          </div>
+          <label class="field">近期历史（手工 JSON）<textarea id="test-history" rows="5" spellcheck="false" class="mono-input">[]</textarea></label>
+          <p id="history-hint" class="help"></p>
+          <div class="form-actions">
+            <button type="button" class="btn btn-ghost" data-test="rules" data-i="search">检查规则</button>
+            <button type="button" class="btn btn-tonal" data-test="detect" data-i="shield">检测意图</button>
+            <button type="button" class="btn btn-primary" data-test="full" data-i="bolt">完整试运行</button>
+          </div>
+          <p class="help">检查规则不调用模型；检测意图和完整试运行会按草稿调用模型与搜索，可能产生费用。</p>
+        </form>
+        <aside class="side card side-card" id="test-side" aria-label="试运行结果"></aside>
+      </div>
+    </section>
+
+    <section id="view-records" class="view" aria-labelledby="h-records">
+      <div class="section-head">
+        <h2 id="h-records">运行记录</h2>
+        <div class="head-actions">
+          <button id="load-records" type="button" class="btn btn-ghost" data-i="refresh">刷新记录</button>
+        </div>
+      </div>
+      <div class="ruler" aria-hidden="true"></div>
+      <div id="stats" class="stats"></div>
+      <div class="layout" data-layout="records">
+        <div class="card">
+          <div class="filters">
+            <label class="field">预设<input id="record-filter" type="search" placeholder="名称或 ID"></label>
+            <label class="field">结果<select id="record-status"></select></label>
+            <label class="field">来源<select id="record-source"><option value="">全部来源</option><option value="chat">聊天请求</option><option value="test">页面试运行</option></select></label>
+          </div>
+          <div id="record-list" class="rows" role="list"></div>
+        </div>
+        <aside class="side card side-card" id="record-side" aria-label="记录详情"></aside>
+      </div>
+    </section>
+  </main>
+
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+
+  <div class="fab-wrap">
+    <div id="fab-menu" class="fab-menu" role="menu" aria-label="快捷操作" hidden></div>
+    <div id="fab-pill" class="fab-pill" hidden>
+      <div class="txt">
+        <button id="discard" type="button" class="discard">放弃</button>
+        <span id="dirty-count"></span>
+        <button id="save" type="button" class="save" data-i="check">保存</button>
+      </div>
+    </div>
+    <p id="save-error" class="save-error" role="alert" hidden></p>
+    <button id="fab" type="button" class="fab" aria-label="快捷操作" aria-haspopup="menu" aria-expanded="false" data-i="plus"></button>
+  </div>
+
+  <div id="scrim" class="scrim"></div>
+  <section id="sheet" class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" hidden>
+    <header><h3 id="sheet-title"></h3><button id="sheet-close" type="button" class="icon-btn" aria-label="关闭全屏" data-i="x"></button></header>
+    <div id="sheet-body" class="sheet-body"></div>
+  </section>
+
+  <dialog id="confirm">
+    <form method="dialog">
+      <h3 id="confirm-title"></h3>
+      <p id="confirm-body"></p>
+      <div class="dialog-actions">
+        <button value="cancel" class="btn btn-ghost">取消</button>
+        <button id="confirm-ok" value="ok" class="btn btn-primary"></button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>

@@ -25,26 +25,58 @@
       "auto",
       "off"
     ],
-    "hint": "必须搜索：程序先检索再生成；模型按需：模型自主调用；关闭：不提供搜索工具。服务商可继承宿主或独立配置"
+    "hint": "必须搜索：程序先检索再生成；模型按需：模型自主调用；关闭：不提供搜索工具",
+    "labels": [
+      "必须搜索",
+      "模型按需",
+      "关闭搜索"
+    ]
   },
   "search_source": {
     "type": "string",
     "description": "联网搜索配置来源",
     "default": "host",
-    "options": ["host", "independent"],
-    "hint": "host 继承当前会话；independent 使用文枢独立服务商和 API Key，不受人格搜索工具列表限制"
+    "options": [
+      "host",
+      "independent"
+    ],
+    "hint": "继承：沿用当前会话的搜索配置与人格工具权限；独立：使用下方服务商与 API Key",
+    "labels": [
+      "继承当前会话的宿主配置",
+      "文枢独立配置"
+    ]
   },
   "search_provider": {
     "type": "string",
     "description": "文枢独立搜索服务商",
     "default": "tavily",
-    "options": ["tavily", "bocha", "brave", "firecrawl", "baidu_ai_search", "exa", "anysearch", "deepseek"]
+    "options": [
+      "tavily",
+      "bocha",
+      "brave",
+      "firecrawl",
+      "baidu_ai_search",
+      "exa",
+      "anysearch",
+      "deepseek"
+    ],
+    "labels": [
+      "Tavily",
+      "博查 Bocha",
+      "Brave",
+      "Firecrawl",
+      "百度 AI 搜索",
+      "Exa",
+      "AnySearch",
+      "DeepSeek Search"
+    ]
   },
   "search_api_key": {
     "type": "string",
     "description": "文枢独立搜索 API Key",
     "default": "",
-    "hint": "仅独立搜索使用，凭证存入宿主管理的插件配置；关闭搜索不调用搜索服务"
+    "hint": "仅独立搜索使用，凭证存入宿主管理的插件配置；关闭搜索不调用搜索服务",
+    "secret": true
   },
   "failure_policy": {
     "type": "string",
@@ -55,7 +87,12 @@
       "grounded",
       "passthrough"
     ],
-    "hint": "提示并结束／使用可靠知识库资料降级／交回普通聊天（可能调用主模型）"
+    "hint": "交回普通聊天可能调用主模型；已发送受理回执时改为提示失败",
+    "labels": [
+      "提示失败并结束",
+      "使用可靠资料降级",
+      "交回普通聊天"
+    ]
   },
   "persona_mode": {
     "type": "string",
@@ -65,13 +102,19 @@
       "current",
       "specified",
       "none"
+    ],
+    "labels": [
+      "继承当前人格",
+      "使用指定人格",
+      "不加载人格"
     ]
   },
   "persona_id": {
     "type": "string",
     "_special": "select_persona",
     "description": "指定人格 ID",
-    "default": ""
+    "default": "",
+    "hint": "写作人格选择“使用指定人格”时生效"
   },
   "kb_ids": {
     "type": "list",
@@ -87,13 +130,17 @@
       "wake",
       "all"
     ],
-    "hint": "wake 跟随宿主唤醒条件；all 监听所有群消息，可能增加费用"
+    "hint": "wake 跟随宿主唤醒条件；all 监听所有群消息，可能增加费用",
+    "labels": [
+      "跟随宿主唤醒规则",
+      "监听所有群消息"
+    ]
   },
   "max_concurrency": {
     "type": "int",
     "description": "全局最大并发任务",
     "default": 2,
-    "hint": "允许 1～16；运行记录设为 0 不保留摘要"
+    "hint": "允许 1～16；超出时新请求提示繁忙，不排队"
   },
   "include_history": {
     "type": "bool",
@@ -111,25 +158,31 @@
     "type": "int",
     "description": "只读历史最大字符数",
     "default": 8000,
-    "hint": "允许 0～30000；运行记录设为 0 不保留摘要"
+    "hint": "允许 0～30000；0 表示不携带历史"
   },
   "max_tool_calls": {
     "type": "int",
     "description": "每任务工具调用上限",
     "default": 8,
-    "hint": "允许 1～30；运行记录设为 0 不保留摘要"
+    "hint": "允许 1～30；按实际调用次数计算，含程序预检索"
   },
   "task_timeout": {
     "type": "int",
     "description": "任务总时限（秒）",
     "default": 180,
-    "hint": "允许 15～600；运行记录设为 0 不保留摘要"
+    "hint": "允许 15～600 秒；超时按失败策略处理"
   },
   "record_limit": {
     "type": "int",
     "description": "摘要最多保留条数",
     "default": 200,
-    "hint": "允许 0～1000；运行记录设为 0 不保留摘要"
+    "hint": "允许 0～1000；0 不保留新摘要，摘要不含聊天与正文"
+  },
+  "ack_text": {
+    "type": "string",
+    "description": "受理回执",
+    "default": "",
+    "hint": "留空关闭。检索生成预设确认匹配后先发送这句话（最多 200 字），再开始检索与撰写；发送后失败不再交回普通聊天"
   },
   "presets": {
     "type": "template_list",
@@ -215,7 +268,7 @@
             "type": "dict",
             "description": "预设覆盖（推荐使用文枢管理页面）",
             "default": {},
-            "hint": "省略字段继承；kb_ids=[] 显式关闭知识库，不用空字符串代替继承"
+            "hint": "省略字段即继承全局；kb_ids=[] 表示明确关闭知识库"
           },
           "mode": {
             "type": "string",
@@ -226,7 +279,12 @@
               "direct",
               "detect_only"
             ],
-            "hint": "检索生成／规则命中直接发送固定文案（不调用模型）／只判定意图后发送固定文案（仅调用检测模型）"
+            "hint": "直接发送不调用模型；判定后发送只调用检测模型",
+            "labels": [
+              "检索并生成",
+              "直接发送固定文案",
+              "判定意图后发送固定文案"
+            ]
           },
           "reply": {
             "type": "text",
@@ -234,7 +292,8 @@
             "default": "",
             "hint": "direct 和 detect_only 使用；不搜索、不生成、不替换变量，最多 30000 字符"
           }
-        }
+        },
+        "display_item": "name"
       }
     }
   }

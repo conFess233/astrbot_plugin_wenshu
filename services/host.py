@@ -6,10 +6,19 @@ import json
 from pathlib import Path
 from types import SimpleNamespace
 
-from astrbot.api import logger, sp
+from astrbot.api import FunctionTool, logger, sp
+
+# 宿主未公开搜索工具类的导出入口，只能引用内部模块；类缺失时按服务商降级。
 from astrbot.core.tools import web_search_tools as web
 
-from .settings import WenshuError, requires_detection
+from ..models.errors import WenshuError
+from .deepseek_client import DeepSeekFetchWebPageTool, DeepSeekWebSearchTool
+from .settings import requires_detection, resolve
+
+DEEPSEEK_FALLBACK = {
+    "DeepSeekWebSearchTool": DeepSeekWebSearchTool,
+    "DeepSeekFetchWebPageTool": DeepSeekFetchWebPageTool,
+}
 
 SEARCH_CLASSES = {
     "tavily": ("TavilyWebSearchTool", "TavilyExtractWebPageTool"),
@@ -65,8 +74,6 @@ class Host:
         return {"providers": providers, "personas": personas, "knowledge_bases": kbs}
 
     async def validate_references(self, cfg):
-        from .settings import resolve
-
         active = [p for p in cfg["presets"] if cfg["enabled"] and p["enabled"]]
         relevant = [
             p for p in active if p["mode"] == "generate" or requires_detection(p)
@@ -252,12 +259,7 @@ class Host:
                 cls = getattr(web, class_name, None)
                 fallback = cls is None and provider == "deepseek"
                 if fallback:
-                    from .search import DeepSeekFetchWebPageTool, DeepSeekWebSearchTool
-
-                    cls = {
-                        "DeepSeekWebSearchTool": DeepSeekWebSearchTool,
-                        "DeepSeekFetchWebPageTool": DeepSeekFetchWebPageTool,
-                    }[class_name]
+                    cls = DEEPSEEK_FALLBACK[class_name]
                 if cls:
                     independent = options.get("search_source", "host") == "independent"
                     tool = (
@@ -285,8 +287,6 @@ class Host:
                 raise WenshuError("选中的知识库未加载，请检查配置")
             kb_names.append(kb.kb.kb_name)
         if kb_names and (allowed is None or "astr_kb_search" in allowed):
-            from astrbot.api import FunctionTool
-
             tools["astr_kb_search"] = FunctionTool(
                 name="astr_kb_search",
                 description="检索已授权知识库中的事实资料。",
