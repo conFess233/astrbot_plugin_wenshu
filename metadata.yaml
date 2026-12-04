@@ -1,9 +1,17 @@
 name: astrbot_plugin_wenshu
 display_name: 文枢
 desc: 按意图选择预设，联网与知识库核实资料，独立生成指定风格文案。
-version: '0.2.0'
+version: "0.3.0"
 author: conFess233
 repo: https://github.com/conFess233/astrbot_plugin_wenshu
 support_platforms:
-  - aiocqhttp
-astrbot_version: '>=4.29.4,<5'
+    - aiocqhttp
+astrbot_version: ">=4.30.0,<5"
+category: ai_context
+links:
+    issues: https://github.com/conFess233/astrbot_plugin_wenshu/issues
+views:
+    - name: manage
+      target: plugin_page
+      title: 文枢管理
+      description: 管理文案预设、全局设置、调试试运行与运行记录

@@ -316,11 +316,9 @@ class Engine:
         options = resolve(cfg, preset)
         run.generate_provider = options["generate_provider"]
         profile = self.host.profile(event.unified_msg_origin)
-        persona, allowed = await self.host.persona(event, options, profile)
+        persona = await self.host.persona(event, options)
         profile = self.host.search_profile(profile, cfg, options)
-        tools, wrapper, kb_names = await self.host.tools(
-            event, options, profile, allowed
-        )
+        tools, wrapper, kb_names = await self.host.tools(event, options, profile)
         search_tools = [name for name in tools if name.startswith("web_search_")]
         search_diagnostic = getattr(
             wrapper, "search_diagnostic", "没有可用联网搜索工具"

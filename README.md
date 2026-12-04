@@ -1,20 +1,20 @@
 <h1 align="center">文枢 · Wenshu</h1>
 <p align="center">按意图选预设，以检索核实事实，独立生成指定风格文案。</p>
-<p align="center"><a href="./CHANGELOG.md"><img src="https://img.shields.io/badge/version-0.2.0-4a5bd4" alt="Version 0.2.0"></a> <img src="https://img.shields.io/badge/AstrBot-%3E%3D4.29.4-4a5bd4" alt="AstrBot >=4.29.4"> <img src="https://img.shields.io/badge/platform-OneBot%20v11-blue" alt="OneBot v11"> <img src="https://img.shields.io/badge/license-AGPL--3.0-green" alt="AGPL-3.0"></p>
+<p align="center"><a href="./CHANGELOG.md"><img src="https://img.shields.io/badge/version-0.3.0-4a5bd4" alt="Version 0.3.0"></a> <img src="https://img.shields.io/badge/AstrBot-%3E%3D4.30.0-4a5bd4" alt="AstrBot >=4.30.0"> <img src="https://img.shields.io/badge/platform-OneBot%20v11-blue" alt="OneBot v11"> <img src="https://img.shields.io/badge/license-AGPL--3.0-green" alt="AGPL-3.0"></p>
 <p align="center"><a href="#quick-start">快速开始</a> · <a href="#usage">使用方法</a> · <a href="#configuration">配置</a> · <a href="#webui">管理页面</a> · <a href="#limits">已知限制</a></p>
 
 把长提示词和完整范文留在预设里，只有真正需要时才使用。文枢按关键词或正则筛选候选，再根据预设执行模式独立检索生成，或直接发送固定文案。
 
 ## 能力
 
-| 能力       | 行为                                                         |
-| ---------- | ------------------------------------------------------------ |
-| 自定义预设 | 关键词、正则、意图说明、生成要求、完整范文、固定开头和段落数 |
-| 独立路由   | 多个候选只做一次意图检测，最多选择一个；不匹配放行           |
-| 两阶段模型 | 分别选择检测和生成 provider，全局默认、预设覆盖              |
-| 联网检索   | 继承会话搜索配置，或在文枢内独立选择搜索服务商与 API Key     |
-| 知识库     | 选择宿主已有知识库，不另建上传或索引系统                     |
-| 人格       | 当前人格、指定人格、不加载人格；写作格式以预设为准           |
+| 能力       | 行为                                                                   |
+| ---------- | ---------------------------------------------------------------------- |
+| 自定义预设 | 关键词、正则、意图说明、生成要求、完整范文、固定开头和段落数           |
+| 独立路由   | 多个候选只做一次意图检测，最多选择一个；不匹配放行                     |
+| 两阶段模型 | 分别选择检测和生成 provider，全局默认、预设覆盖                        |
+| 联网检索   | 继承会话搜索配置，或在文枢内独立选择搜索服务商与 API Key               |
+| 知识库     | 选择宿主已有知识库，不另建上传或索引系统                               |
+| 人格       | 当前人格、指定人格、不加载人格；写作格式以预设为准                     |
 | 管理页面   | 预设、全局设置、调试台和运行记录；草稿差异、可撤销删除、明暗主题与窄屏 |
 | 调用控制   | 同一会话同一用户一个任务、全局并发、工具调用预算、总时限、可选受理回执 |
 
@@ -22,20 +22,20 @@
 
 ## 快速开始
 
-接口按本地 **AstrBot v4.29.4** 源码核对，元数据声明 `>=4.29.4,<5`，目标平台为 `aiocqhttp`（QQ／OneBot v11）。管理页使用插件可视化视图目录 `views/`，AstrBot 4.28.x 只识别旧的 `pages/` 目录，无法打开本版管理页。此范围不是所有版本都已完成实机验收的声明。
+0.2.x 在 4.30 上无法加载；4.29.x 请继续使用 0.2.0。
 
-1. 将本仓库放入宿主 `data/plugins/astrbot_plugin_wenshu`。尚未声明已上架插件市场。
+**推荐在插件市场安装**，或按以下步骤手动安装：
+
+1. 将本仓库放入宿主 `data/plugins/astrbot_plugin_wenshu`。
 2. 在 **AstrBot 实际运行的 Python 环境**安装依赖，并重载插件：
 
     ```bash
     python -m pip install -r data/plugins/astrbot_plugin_wenshu/requirements.txt
     ```
 
-    Docker 部署应在容器的运行环境安装，或让宿主安装插件声明的依赖；不要只安装到宿主机另一套 Python。
-
-3. 打开插件详情中的 **插件可视化视图 → manage**。
+3. 打开插件详情中的可视化视图 **文枢管理**（`metadata.yaml` 的 `views` 中声明，目录为 `views/manage`）。
 4. 在“全局设置”选择检测 provider 和生成 provider。检测与检索计划使用简短 JSON，最终文案直接输出正文；生成模型支持 Function Calling／Tool Calling 时可以继续补充检索。纯直接发送预设无需模型；仅判定预设只需检测模型。
-5. 在全局设置的“独立联网搜索配置”中选择来源：继承宿主时，在聊天实际使用的 AstrBot **配置文件（profile）**中配置搜索；独立配置时，在文枢内选择服务商并填写 API Key。知识库仍在宿主页面创建、导入和索引。
+5. 在全局设置的“独立联网搜索配置”中选择来源：继承宿主时，在聊天实际使用的 AstrBot **配置文件**中配置搜索；独立配置时，在文枢内选择服务商并填写 API Key。知识库仍在宿主页面创建、导入和索引。
 6. 在文枢中载入示例或创建预设，检查规则和提示词。示例默认未启用。
 7. 在调试台先检查规则，再检测意图或完整试运行。确认结果后启用预设并保存。
 
@@ -86,29 +86,29 @@
 
 宿主 `_conf_schema.json` 和文枢页面编辑同一份配置。页面保存后对新任务生效；运行中的任务使用启动时的独立快照。页面支持草稿、放弃修改、保存失败保留输入，以及版本冲突提示；宿主自身配置编辑器的外部并发写入仍需避免。
 
-| 键                  | 默认值       | 说明                                                                   |
-| ------------------- | ------------ | ---------------------------------------------------------------------- |
-| `enabled`           | `true`       | 总开关；初始预设列表为空，不会自行生成                                 |
-| `detect_provider`   | `""`         | 检测 provider ID，需要手工选择                                         |
-| `generate_provider` | `""`         | 生成 provider ID，需要手工选择                                         |
-| `search_mode`       | `"required"` | `required` 必须成功搜索；`auto` 按需；`off` 不提供联网工具             |
-| `search_source`     | `"host"`     | `host` 继承会话搜索配置；`independent` 使用文枢独立配置，可被预设覆盖 |
-| `search_provider`   | `"tavily"`   | 独立搜索服务商，支持 Tavily、Bocha、Brave、Firecrawl、百度、Exa、AnySearch、DeepSeek |
-| `search_api_key`    | `""`         | 当前独立搜索服务商的 API Key，仅用于搜索工具，不发送给模型          |
-| `include_history`   | `true`       | 检测与生成模型是否携带近期历史；关闭后不读取聊天历史，手工历史也忽略 |
-| `failure_policy`    | `"stop"`     | `stop` 提示并结束；`grounded` 可靠资料降级；`passthrough` 交回普通聊天 |
-| `persona_mode`      | `"current"`  | `current` 当前人格；`specified` 指定；`none` 不加载                    |
-| `persona_id`        | `""`         | 指定人格的 ID／名称                                                    |
-| `kb_ids`            | `[]`         | 选中的知识库 ID；空列表关闭检索                                        |
-| `group_scope`       | `"wake"`     | `wake` 跟随唤醒条件；`all` 监听所有群消息                              |
-| `max_concurrency`   | `2`          | 全局任务数，允许 1～16；无持久化队列                                   |
-| `history_messages`  | `12`         | 最多读取 0～50 条近期消息                                              |
-| `history_chars`     | `8000`       | 历史总字符上限 0～30000；0 关闭                                        |
-| `max_tool_calls`    | `8`          | 每任务最多 1～30 次工具调用，按次数而非轮数计费控制                    |
-| `task_timeout`      | `180`        | 每任务总时限，15～600 秒                                               |
-| `record_limit`      | `200`        | 摘要上限 0～1000 条；0 不保留新记录，旧记录在下次任务写入时清除        |
-| `ack_text`          | `""`         | 受理回执，最多 200 字；留空关闭。仅检索生成预设在确认匹配后发送        |
-| `presets`           | `[]`         | 最多 100 份预设，通过管理页面编辑                                      |
+| 键                  | 默认值       | 说明                                                                                          |
+| ------------------- | ------------ | --------------------------------------------------------------------------------------------- |
+| `enabled`           | `true`       | 总开关；初始预设列表为空，不会自行生成                                                        |
+| `detect_provider`   | `""`         | 检测 provider ID，需要手工选择                                                                |
+| `generate_provider` | `""`         | 生成 provider ID，需要手工选择                                                                |
+| `search_mode`       | `"required"` | `required` 必须成功搜索；`auto` 按需；`off` 不提供联网工具                                    |
+| `search_source`     | `"host"`     | `host` 继承会话搜索配置；`independent` 使用文枢独立配置，可被预设覆盖                         |
+| `search_provider`   | `"tavily"`   | 独立搜索服务商，支持 Tavily、Bocha、Brave、Firecrawl、百度、Exa、AnySearch、DeepSeek、SerpApi |
+| `search_api_key`    | `""`         | 当前独立搜索服务商的 API Key，仅用于搜索工具，不发送给模型                                    |
+| `include_history`   | `true`       | 检测与生成模型是否携带近期历史；关闭后不读取聊天历史，手工历史也忽略                          |
+| `failure_policy`    | `"stop"`     | `stop` 提示并结束；`grounded` 可靠资料降级；`passthrough` 交回普通聊天                        |
+| `persona_mode`      | `"current"`  | `current` 当前人格；`specified` 指定；`none` 不加载                                           |
+| `persona_id`        | `""`         | 指定人格的 ID／名称                                                                           |
+| `kb_ids`            | `[]`         | 选中的知识库 ID；空列表关闭检索                                                               |
+| `group_scope`       | `"wake"`     | `wake` 跟随唤醒条件；`all` 监听所有群消息                                                     |
+| `max_concurrency`   | `2`          | 全局任务数，允许 1～16；无持久化队列                                                          |
+| `history_messages`  | `12`         | 最多读取 0～50 条近期消息                                                                     |
+| `history_chars`     | `8000`       | 历史总字符上限 0～30000；0 关闭                                                               |
+| `max_tool_calls`    | `8`          | 每任务最多 1～30 次工具调用，按次数而非轮数计费控制                                           |
+| `task_timeout`      | `180`        | 每任务总时限，15～600 秒                                                                      |
+| `record_limit`      | `200`        | 摘要上限 0～1000 条；0 不保留新记录，旧记录在下次任务写入时清除                               |
+| `ack_text`          | `""`         | 受理回执，最多 200 字；留空关闭。仅检索生成预设在确认匹配后发送                               |
+| `presets`           | `[]`         | 最多 100 份预设，通过管理页面编辑                                                             |
 
 ### 预设字段
 
@@ -126,13 +126,13 @@
 
 ### 搜索、知识库和人格
 
-当前适配的搜索服务为 Tavily、Bocha、Brave、Baidu AI Search、Firecrawl、Exa、AnySearch、DeepSeek。Tavily／Firecrawl／Exa／DeepSeek 的资料阅读工具可打开本任务检索到的来源链接。两种来源都只操作独立任务的配置快照，不修改宿主搜索开关。
+当前适配的搜索服务为 Tavily、Bocha、Brave、Baidu AI Search、Firecrawl、Exa、AnySearch、DeepSeek、SerpApi（Google 网页搜索）。Tavily／Firecrawl／Exa／DeepSeek 的资料阅读工具可打开本任务检索到的来源链接。两种来源都只操作独立任务的配置快照，不修改宿主搜索开关。
 
-DeepSeek 对接[官方 Search / Fetch API](https://api-docs.deepseek.com/guides/search/)，使用 DeepSeek API Key。新版宿主优先复用 `DeepSeekWebSearchTool` 和 `DeepSeekFetchWebPageTool`；缺少这些工具的旧版宿主由文枢提供兼容调用。继承宿主时读取 `websearch_deepseek_key`，独立模式在文枢选择“DeepSeek Search”并填写对应凭证。
+DeepSeek 对接[官方 Search / Fetch API](https://api-docs.deepseek.com/guides/search/)，使用 DeepSeek API Key。文枢直接复用宿主的 `DeepSeekWebSearchTool` 和 `DeepSeekFetchWebPageTool`。继承宿主时读取 `websearch_deepseek_key`，独立模式在文枢选择“DeepSeek Search”并填写对应凭证。
 
-运行记录中的“工具 0 次”且提示“没有可用联网搜索工具”，表示请求未获得搜索工具，并非搜索 API 已被调用后失败。错误信息会区分宿主开关关闭、服务商未适配、工具未启用或人格权限限制；工具调用失败会保留安全错误类别，DeepSeek 兼容调用还会显示 HTTP 状态码。
+运行记录中的“工具 0 次”且提示“没有可用联网搜索工具”，表示请求未获得搜索工具，并非搜索 API 已被调用后失败。错误信息会区分宿主开关关闭、独立搜索缺少凭证和服务商未适配；工具调用失败会保留安全错误类别。
 
-继承宿主时，沿用会话搜索开关、凭证及当前人格与写作人格的工具权限交集。独立模式在文枢内选择服务商、填写其 API Key，不依赖宿主搜索开关或人格搜索工具列表；切换服务商时请填写对应凭证。预设可以单独覆盖搜索来源，独立服务商与凭证由全局设置管理。
+继承宿主时，沿用会话有效配置（配置文件叠加会话覆盖）中的搜索开关、服务商与凭证。与 AstrBot 4.30 一致，人格的工具清单只筛选插件工具，不限制联网搜索与知识库。独立模式在文枢内选择服务商、填写其 API Key，不依赖宿主搜索开关；切换服务商时请填写对应凭证。预设可以单独覆盖搜索来源，独立服务商与凭证由全局设置管理。
 
 搜索模式与配置来源分别设置。“必须搜索”且有可用搜索工具时，先由指定生成 provider 锁定对象、所属项目和具体事件，拟定最多两条针对同一事件的检索词，再由程序执行搜索、合并重复来源，并在预算内检索已选知识库、读取前两篇来源正文；不再依赖模型在 `tool_choice=auto` 下主动发起搜索。检索词格式无效时使用本轮主题或原始消息检索。预检索与后续调用共用工具预算，只有实际成功结果才记为搜索成功。
 
@@ -144,7 +144,7 @@ DeepSeek 对接[官方 Search / Fetch API](https://api-docs.deepseek.com/guides/
 
 “模型按需”仍由模型自主调用工具，“关闭搜索”不提供联网工具。若希望无搜索工具时也允许生成，选择这两种模式之一；“必须搜索”仍要求搜索成功，或按可靠知识库降级策略完成。没有可用搜索工具时仍会发起生成请求，但不会把未执行的搜索当作成功。
 
-知识库选择与会话明确配置的 `kb_ids` 取交集，显式空会话列表会禁止检索；知识库工具仍遵循人格权限。人格始终控制写作身份与口吻。
+会话在 **配置文件 → 管理会话配置映射** 中显式覆盖了知识库时，文枢选择的知识库与该列表按名称取交集，显式空列表会禁止检索；未覆盖时使用文枢选择的全部知识库。“当前人格”按会话有效配置解析，人格始终控制写作身份与口吻。
 
 全局设置中的“携带历史消息”同时控制检测与生成请求。开启时携带最近 `history_messages` 条可用消息（0～50），还受 `history_chars` 总字符数约束；关闭时不读取聊天历史，调试台手工历史也不发送。消息不足时只携带实际可用条数。
 
@@ -152,10 +152,10 @@ DeepSeek 对接[官方 Search / Fetch API](https://api-docs.deepseek.com/guides/
 
 ### 失败策略
 
-| 策略         | 行为                                                                                                   |
-| ------------ | ------------------------------------------------------------------------------------------------------ |
-| 提示并结束   | 默认，不调用主聊天模型                                                                                 |
-| 可靠资料降级 | 必须搜索却未成功时，只有实际取得知识库资料、且生成模型判断资料足够才允许输出；不足或生成失败仍提示失败 |
+| 策略         | 行为                                                                                                                         |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| 提示并结束   | 默认，不调用主聊天模型                                                                                                       |
+| 可靠资料降级 | 必须搜索却未成功时，只有实际取得知识库资料、且生成模型判断资料足够才允许输出；不足或生成失败仍提示失败                       |
 | 交回普通聊天 | 未尝试最终发送时继续宿主原有流程，可能调用主模型；仍遵守原有唤醒条件。已发送受理回执时改为提示失败，避免同一请求得到两种回复 |
 
 “必须搜索”配合可靠资料降级允许联网失败的例外，记录为 **降级**，不会伪称搜索成功。检测失败尚未选定预设时用全局失败策略。检测模型即使返回旧的 `needs_topic` 状态或空主题，仍交给生成模型处理原始消息与预设，不要求用户补充。

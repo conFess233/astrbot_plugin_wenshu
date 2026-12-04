@@ -40,7 +40,7 @@
       "host",
       "independent"
     ],
-    "hint": "继承：沿用当前会话的搜索配置与人格工具权限；独立：使用下方服务商与 API Key",
+    "hint": "继承：沿用当前会话有效配置中的搜索开关、服务商与凭证；独立：使用下方服务商与 API Key",
     "labels": [
       "继承当前会话的宿主配置",
       "文枢独立配置"
@@ -58,7 +58,8 @@
       "baidu_ai_search",
       "exa",
       "anysearch",
-      "deepseek"
+      "deepseek",
+      "serpapi"
     ],
     "labels": [
       "Tavily",
@@ -68,7 +69,8 @@
       "百度 AI 搜索",
       "Exa",
       "AnySearch",
-      "DeepSeek Search"
+      "DeepSeek Search",
+      "SerpApi（Google）"
     ]
   },
   "search_api_key": {

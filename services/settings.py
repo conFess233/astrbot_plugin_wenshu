@@ -47,6 +47,7 @@ ENUMS = {
         "exa",
         "anysearch",
         "deepseek",
+        "serpapi",
     ),
     "failure_policy": ("stop", "grounded", "passthrough"),
     "persona_mode": ("current", "specified", "none"),

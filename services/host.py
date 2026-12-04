@@ -6,19 +6,14 @@ import json
 from pathlib import Path
 from types import SimpleNamespace
 
-from astrbot.api import FunctionTool, logger, sp
+from astrbot.api import FunctionTool, logger
 
-# 宿主未公开搜索工具类的导出入口，只能引用内部模块；类缺失时按服务商降级。
-from astrbot.core.tools import web_search_tools as web
+# 宿主未公开搜索工具类与会话覆盖的导出入口，只能引用内部模块。
+from astrbot.core.astr_agent_runtime.tools import web_search_tools as web
+from astrbot.core.session_overrides import get_overrides
 
 from ..models.errors import WenshuError
-from .deepseek_client import DeepSeekFetchWebPageTool, DeepSeekWebSearchTool
 from .settings import requires_detection, resolve
-
-DEEPSEEK_FALLBACK = {
-    "DeepSeekWebSearchTool": DeepSeekWebSearchTool,
-    "DeepSeekFetchWebPageTool": DeepSeekFetchWebPageTool,
-}
 
 SEARCH_CLASSES = {
     "tavily": ("TavilyWebSearchTool", "TavilyExtractWebPageTool"),
@@ -29,7 +24,18 @@ SEARCH_CLASSES = {
     "exa": ("ExaWebSearchTool", "ExaGetContentsTool"),
     "anysearch": ("AnySearchWebSearchTool",),
     "deepseek": ("DeepSeekWebSearchTool", "DeepSeekFetchWebPageTool"),
+    "serpapi": ("SerpApiWebSearchTool",),
 }
+KEY_PROVIDERS = (
+    "tavily",
+    "bocha",
+    "brave",
+    "firecrawl",
+    "exa",
+    "anysearch",
+    "deepseek",
+    "serpapi",
+)
 
 
 def message_text(event):
@@ -102,25 +108,22 @@ class Host:
                     raise WenshuError("引用的知识库不存在或未加载")
 
     def profile(self, umo):
-        source = self.context.get_config(umo=umo)
-        profile = copy.deepcopy(dict(source))
-        profile["_wenshu_profile_name"] = Path(
-            getattr(source, "config_path", "会话有效配置")
-        ).stem
+        # 宿主返回的是已叠加会话覆盖的快照，没有文件路径；名称取自会话所选配置文件。
+        profile = copy.deepcopy(dict(self.context.get_config(umo=umo)))
+        profile["_wenshu_profile_name"] = self.profile_name(umo)
         settings = profile.get("provider_settings", {})
-        for provider in (
-            "tavily",
-            "bocha",
-            "brave",
-            "firecrawl",
-            "exa",
-            "anysearch",
-            "deepseek",
-        ):
+        for provider in KEY_PROVIDERS:
             key = f"websearch_{provider}_key"
             if isinstance(settings.get(key), str):
                 settings[key] = [settings[key]] if settings[key] else []
         return profile
+
+    def profile_name(self, umo):
+        try:
+            info = self.context.astrbot_config_mgr.get_conf_info(umo)
+            return str(info.get("name") or Path(info.get("path", "")).stem)
+        except Exception:  # noqa: BLE001 -- 名称仅用于展示，读取失败不影响任务
+            return "会话有效配置"
 
     def search_profile(self, profile, cfg, options):
         """仅覆盖独立任务的快照，不改写宿主配置。"""
@@ -219,19 +222,24 @@ class Host:
                 break
         return list(reversed(bounded))
 
-    async def persona(self, event, options, profile):
-        # 当前人格的工具限制始终作为权限上限，不因选择其他写作人格而绕过。
-        conv = await self.conversation(event.unified_msg_origin)
-        _, current, _, _ = await self.context.persona_manager.resolve_selected_persona(
-            umo=event.unified_msg_origin,
-            conversation_persona_id=getattr(conv, "persona_id", None),
-            platform_name=event.get_platform_name(),
-            provider_settings=profile.get("provider_settings", {}),
-        )
-        selected = current
+    async def persona(self, event, options):
+        """返回写作人格提示词；人格只约束身份与口吻。
+
+        宿主自 4.30 起按会话有效配置选择人格，人格的工具清单只筛选插件工具，
+        搜索与知识库属于运行时能力，不受人格限制，这里与宿主保持一致。
+        """
         if options["persona_mode"] == "none":
-            selected = None
-        elif options["persona_mode"] == "specified":
+            return ""
+        if options["persona_mode"] == "current":
+            (
+                _,
+                selected,
+                _,
+            ) = await self.context.persona_manager.resolve_selected_persona(
+                umo=event.unified_msg_origin,
+                platform_name=event.get_platform_name(),
+            )
+        else:
             selected = next(
                 (
                     p
@@ -242,51 +250,39 @@ class Host:
             )
             if selected is None:
                 raise WenshuError("指定人格不存在，请重新选择")
-        allowed = None
-        for persona in (current, selected):
-            tools = persona.get("tools") if persona else None
-            if tools is not None:
-                allowed = set(tools) if allowed is None else allowed & set(tools)
-        return (selected.get("prompt", "") if selected else ""), allowed
+        return selected.get("prompt", "") if selected else ""
 
-    async def tools(self, event, options, profile, allowed):
+    async def session_kb_names(self, umo):
+        """会话在「管理会话配置映射」中显式覆盖知识库时返回名称列表，否则为 None。"""
+        try:
+            overrides = await get_overrides(umo)
+        except Exception as exc:  # noqa: BLE001 -- 宿主边界隔离异常
+            logger.warning("文枢：读取会话覆盖失败，类型=%s", type(exc).__name__)
+            return None
+        names = overrides.get("kb_names")
+        return list(names) if isinstance(names, list) else None
+
+    async def tools(self, event, options, profile):
         tools = {}
         if options["search_mode"] != "off" and profile.get("provider_settings", {}).get(
             "web_search", False
         ):
             provider = profile["provider_settings"].get("websearch_provider", "tavily")
+            # 与宿主一致：按服务商每次新建工具实例，开关只看 provider_settings.web_search。
             for class_name in SEARCH_CLASSES.get(provider, ()):
                 cls = getattr(web, class_name, None)
-                fallback = cls is None and provider == "deepseek"
-                if fallback:
-                    cls = DEEPSEEK_FALLBACK[class_name]
                 if cls:
-                    independent = options.get("search_source", "host") == "independent"
-                    tool = (
-                        cls()
-                        if independent or fallback
-                        else self.context.get_llm_tool_manager().get_builtin_tool(cls)
-                    )
-                    if (
-                        tool
-                        and (independent or getattr(tool, "active", True))
-                        and (independent or allowed is None or tool.name in allowed)
-                    ):
-                        tools[tool.name] = tool
-        selected_ids = options["kb_ids"]
-        session = (
-            await sp.session_get(event.unified_msg_origin, "kb_config", default={})
-            or {}
-        )
-        if "kb_ids" in session:
-            selected_ids = [kb for kb in selected_ids if kb in session["kb_ids"]]
+                    tool = cls()
+                    tools[tool.name] = tool
+        session_names = await self.session_kb_names(event.unified_msg_origin)
         kb_names = []
-        for kb_id in selected_ids:
+        for kb_id in options["kb_ids"]:
             kb = await self.context.kb_manager.get_kb(kb_id)
             if kb is None:
                 raise WenshuError("选中的知识库未加载，请检查配置")
-            kb_names.append(kb.kb.kb_name)
-        if kb_names and (allowed is None or "astr_kb_search" in allowed):
+            if session_names is None or kb.kb.kb_name in session_names:
+                kb_names.append(kb.kb.kb_name)
+        if kb_names:
             tools["astr_kb_search"] = FunctionTool(
                 name="astr_kb_search",
                 description="检索已授权知识库中的事实资料。",
@@ -313,12 +309,8 @@ class Host:
                 )
             elif settings.get("websearch_provider", "tavily") not in SEARCH_CLASSES:
                 wrapper.search_diagnostic = "文枢尚未适配当前宿主搜索服务商"
-            elif allowed is not None:
-                wrapper.search_diagnostic = (
-                    "当前人格或写作人格未授权所选搜索工具，或宿主工具未启用"
-                )
             else:
-                wrapper.search_diagnostic = "当前宿主未提供或未启用所选搜索工具"
+                wrapper.search_diagnostic = "当前宿主未提供所选搜索工具"
         return tools, wrapper, kb_names
 
     async def call_tool(self, name, tool, arguments, wrapper, kb_names, profile):
